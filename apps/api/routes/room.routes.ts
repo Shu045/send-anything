@@ -5,6 +5,7 @@ import { Hono } from "hono";
 
 import { rateLimit } from "../middleware/security";
 import { prisma } from "../db/prisma";
+import type { File } from "../generated/prisma/client";
 
 const roomRouter = new Hono();
 
@@ -107,7 +108,7 @@ roomRouter.get(
       },
     });
 
-    const fileResponse = files.map((file) => ({
+    const fileResponse = files.map((file: File) => ({
       id: file.id,
       name: file.name,
       roomId: file.roomId,
