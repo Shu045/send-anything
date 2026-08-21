@@ -1,0 +1,33 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model File {
+  id        String   @id @default(uuid())
+  roomId    String
+  name      String
+  blobPath  String 
+  blobUrl   String
+  size      Int
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  room Room @relation(fields: [roomId], references: [id])
+}
+
+model Room {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  createdAt DateTime @default(now())
+  files     File[]
+}
