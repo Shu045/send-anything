@@ -3,35 +3,40 @@ import { basename } from "node:path";
 import { put } from "@vercel/blob";
 import { Hono } from "hono";
 
-import { rateLimit } from "../middleware/security";
 import { prisma } from "../db/prisma";
-import type { File } from "../generated/prisma/client";
+import { rateLimit } from "../middleware/security";
 
 const roomRouter = new Hono();
 
 const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE ?? 25 * 1024 * 1024);
 
-const generateCode = () =>
-  Math.floor(100000 + Math.random() * 900000).toString();
+const FILE_EXPIRY_MS = 10 * 60 * 60 * 1000;
 
-const isValidCode = (code: string) => /^\d{6}$/.test(code);
+const generateCode = (): string => {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+};
 
-const safeName = (name: string) =>
-  basename(name)
-    .replace(/[\\/\0]/g, "_")
-    .trim() || "file";
+const isValidCode = (code: string): boolean => {
+  return /^\d{6}$/.test(code);
+};
+
+const safeName = (name: string): string => {
+  return (
+    basename(name)
+      .replace(/[\\/\0]/g, "_")
+      .trim() || "file"
+  );
+};
 
 /* -------------------- CREATE ROOM -------------------- */
 
 roomRouter.post("/", rateLimit("room:create", 60_000, 5), async (c) => {
   let code = generateCode();
 
-  // Make sure the generated code is unique
+  // Make sure generated code is unique
   while (
     await prisma.room.findUnique({
-      where: {
-        code,
-      },
+      where: { code },
     })
   ) {
     code = generateCode();
@@ -54,18 +59,25 @@ roomRouter.post("/", rateLimit("room:create", 60_000, 5), async (c) => {
 /* -------------------- JOIN ROOM -------------------- */
 
 roomRouter.post("/join", rateLimit("room:join", 60_000, 20), async (c) => {
-  const body = await c.req.json().catch(() => null);
+  const body: unknown = await c.req.json().catch(() => null);
 
-  const code = body?.code;
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("code" in body) ||
+    typeof body.code !== "string"
+  ) {
+    return c.json({ error: "Invalid room code" }, 400);
+  }
 
-  if (typeof code !== "string" || !isValidCode(code)) {
+  const code = body.code;
+
+  if (!isValidCode(code)) {
     return c.json({ error: "Invalid room code" }, 400);
   }
 
   const room = await prisma.room.findUnique({
-    where: {
-      code,
-    },
+    where: { code },
   });
 
   if (!room) {
@@ -90,9 +102,7 @@ roomRouter.get(
     }
 
     const room = await prisma.room.findUnique({
-      where: {
-        code,
-      },
+      where: { code },
     });
 
     if (!room) {
@@ -108,7 +118,7 @@ roomRouter.get(
       },
     });
 
-    const fileResponse = files.map((file: File) => ({
+    const fileResponse = files.map((file) => ({
       id: file.id,
       name: file.name,
       roomId: file.roomId,
@@ -134,9 +144,7 @@ roomRouter.post(
     }
 
     const room = await prisma.room.findUnique({
-      where: {
-        code,
-      },
+      where: { code },
     });
 
     if (!room) {
@@ -144,9 +152,16 @@ roomRouter.post(
     }
 
     const body = await c.req.parseBody();
+    const uploadFile = body.file;
 
-    const uploadFile = body["file"];
-
+    /*
+     * Hono parseBody() can return:
+     * - string
+     * - File
+     * - undefined
+     *
+     * This File is the Web API File, NOT Prisma's File model.
+     */
     if (!(uploadFile instanceof File)) {
       return c.json({ error: "No file provided" }, 400);
     }
@@ -154,15 +169,13 @@ roomRouter.post(
     if (uploadFile.size > MAX_FILE_SIZE) {
       return c.json(
         {
-          error: "File exceeds the size limit",
+          error: `File exceeds the ${MAX_FILE_SIZE} byte size limit`,
         },
         413,
       );
     }
 
-    const folder = "send-anything";
-
-    const blobPath = `${folder}/${safeName(uploadFile.name)}`;
+    const blobPath = `send-anything/${safeName(uploadFile.name)}`;
 
     let blobUrl: string;
 
@@ -173,10 +186,12 @@ roomRouter.post(
       });
 
       blobUrl = blob.url;
-    } catch (e) {
+    } catch (error: unknown) {
+      console.error("Vercel Blob upload failed:", error);
+
       return c.json(
         {
-          error: "Upload failed. Please try again." + e,
+          error: "Upload failed. Please try again.",
         },
         500,
       );
@@ -192,9 +207,10 @@ roomRouter.post(
         roomId: room.id,
         size: uploadFile.size,
         createdAt: now,
-        expiresAt: new Date(now.getTime() + 10 * 60 * 60 * 1000),
+        expiresAt: new Date(now.getTime() + FILE_EXPIRY_MS),
       },
     });
+
     const fileResponse = {
       id: fileInfo.id,
       name: fileInfo.name,
@@ -208,6 +224,8 @@ roomRouter.post(
   },
 );
 
+/* -------------------- DOWNLOAD FILE -------------------- */
+
 roomRouter.get("/files/:id/download", async (c) => {
   const id = c.req.param("id");
 
@@ -219,7 +237,15 @@ roomRouter.get("/files/:id/download", async (c) => {
     return c.json({ error: "File not found" }, 404);
   }
 
-  const response = await fetch(file.blobUrl);
+  let response: Response;
+
+  try {
+    response = await fetch(file.blobUrl);
+  } catch (error: unknown) {
+    console.error("Failed to fetch blob:", error);
+
+    return c.json({ error: "Failed to fetch file" }, 500);
+  }
 
   if (!response.ok) {
     return c.json({ error: "Failed to fetch file" }, 500);
@@ -227,14 +253,23 @@ roomRouter.get("/files/:id/download", async (c) => {
 
   const headers = new Headers();
 
+  /*
+   * Use RFC 5987 filename* so filenames containing
+   * spaces/unicode/special characters work correctly.
+   */
   headers.set(
     "Content-Disposition",
-    `attachment; filename="${encodeURIComponent(file.name)}"`,
+    `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
   );
+
   headers.set(
     "Content-Type",
     response.headers.get("content-type") ?? "application/octet-stream",
   );
+
+  if (response.headers.has("content-length")) {
+    headers.set("Content-Length", response.headers.get("content-length")!);
+  }
 
   return new Response(response.body, {
     status: 200,
