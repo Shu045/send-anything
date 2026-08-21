@@ -9,7 +9,7 @@ export const app = new Hono().basePath("/api");
 app.use(
   "/*",
   cors({
-    origin: "http://localhost:3000",
+    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
   }),
@@ -23,9 +23,6 @@ app.get("/health", (c) => {
 
 app.route("/room", roomRouter);
 
-export default {
-  port: 8080,
-  fetch: app.fetch,
-};
+export default app;
 
 export type AppType = typeof app;

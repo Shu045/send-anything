@@ -3,6 +3,9 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "dev": "bun run server.ts"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/pg": "^8.23.1",
@@ -17,6 +20,7 @@
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@vercel/blob": "^2.8.0",
+    "dotenv": "^17.4.2",
     "hono": "^4.13.3",
     "pg": "^8.23.0",
     "zod": "^4.4.3"
