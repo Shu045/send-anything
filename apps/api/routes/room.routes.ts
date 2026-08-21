@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 
 import { put } from "@vercel/blob";
-import {  Hono } from "hono";
+import { Hono } from "hono";
 
 import { rateLimit } from "../middleware/security";
 import { prisma } from "../db/prisma";
@@ -107,7 +107,14 @@ roomRouter.get(
       },
     });
 
-    const fileResponse = files.map(({ blobPath, blobUrl, ...file }) => file);
+    const fileResponse = files.map((file) => ({
+      id: file.id,
+      name: file.name,
+      roomId: file.roomId,
+      size: file.size,
+      createdAt: file.createdAt,
+      expiresAt: file.expiresAt,
+    }));
 
     return c.json(fileResponse);
   },
