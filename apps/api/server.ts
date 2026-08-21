@@ -1,5 +1,5 @@
 import { serve } from "bun";
-import app from "./index";
+import app from "./index.js";
 
 serve({
   port: 8080,

@@ -3,8 +3,8 @@ import { basename } from "node:path";
 import { put } from "@vercel/blob";
 import { Hono } from "hono";
 
-import { prisma } from "../db/prisma";
-import { rateLimit } from "../middleware/security";
+import { prisma } from "../db/prisma.js";
+import { rateLimit } from "../middleware/security.js";
 
 const roomRouter = new Hono();
 

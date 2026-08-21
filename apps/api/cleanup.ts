@@ -1,5 +1,5 @@
 import { del } from "@vercel/blob";
-import { prisma } from "./db/prisma";
+import { prisma } from "./db/prisma.js";
 
 export async function cleanupExpiredFiles(): Promise<void> {
   const expired = await prisma.file.findMany({
