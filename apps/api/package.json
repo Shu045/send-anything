@@ -4,12 +4,13 @@
   "type": "module",
   "private": true,
   "scripts": {
-  "dev": "bun run server.ts",
-  "generate": "prisma generate",
-  "build": "prisma generate && tsc --noEmit"
-},
+    "dev": "bun run server.ts",
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc --noEmit"
+  },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/node": "^26.2.0",
     "@types/pg": "^8.23.1",
     "prisma": "^7.9.1"
   },
