@@ -11,8 +11,6 @@ RUN bun install --frozen-lockfile
 
 WORKDIR /app/apps/api
 
-RUN bun run generate
-
 EXPOSE 7000
 
-CMD ["bun", "run", "index.ts"]
+CMD ["sh", "-c", "bun run generate && bun run index.ts"]
