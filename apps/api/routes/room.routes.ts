@@ -10,7 +10,7 @@ const roomRouter = new Hono();
 
 const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE ?? 25 * 1024 * 1024);
 
-const FILE_EXPIRY_MS = 10 * 60 * 60 * 1000;
+const FILE_EXPIRY_MS = 10 * 60 * 1000;
 
 const generateCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();

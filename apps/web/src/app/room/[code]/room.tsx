@@ -259,7 +259,7 @@ export default function Room({ code }: { code: string }) {
                   </div>
                   <ExpiryBadge expiresAt={file.expiresAt} now={now} />
                   <a href={`${API_BASE}/room/files/${file.id}/download`} >
-                  <CloudDownloadIcon size={24} className="text-green-500" />
+                  <CloudDownloadIcon size={24}  />
                 </a>
 
                 </li>
