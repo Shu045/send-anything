@@ -18,11 +18,21 @@ app.use(
 app.use("/*", securityHeaders());
 
 app.get("/health", (c) => {
-  return c.json({ message: "Hello hono" });
+  return c.json({
+    status: "ok",
+  });
 });
 
 app.route("/room", roomRouter);
 
-export default app;
+const port = Number(process.env.PORT) || 3000;
+
+Bun.serve({
+  hostname: "0.0.0.0",
+  port,
+  fetch: app.fetch,
+});
+
+console.log(`API running on port ${port}`);
 
 export type AppType = typeof app;

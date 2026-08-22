@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run server.ts",
+    "dev": "bun run index.ts",
     "generate": "prisma generate",
     "build": "prisma generate && tsc --noEmit"
   },
