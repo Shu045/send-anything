@@ -6,7 +6,7 @@ export interface FileInfo {
   expiresAt: string;
 }
 
-export const API_BASE = "http://localhost:8080/api";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL + "/api";
 
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
