@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 
 import roomRouter from "./routes/room.routes.js";
 import { securityHeaders } from "./middleware/security.js";
+import { startCleanupLoop } from "./cleanup.js";
 
 export const app = new Hono().basePath("/api");
 
@@ -26,6 +27,7 @@ app.get("/health", (c) => {
 app.route("/room", roomRouter);
 
 const port = Number(process.env.PORT) || 3000;
+startCleanupLoop();
 
 Bun.serve({
   hostname: "0.0.0.0",
