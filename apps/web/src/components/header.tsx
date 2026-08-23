@@ -17,7 +17,7 @@ export function Header() {
     };
 
     check();
-    const interval = setInterval(check, 15000);
+    const interval = setInterval(check, 60 * 1000);
 
     return () => {
       cancelled = true;
@@ -44,10 +44,18 @@ export function Header() {
             online === true && "text-emerald-600 dark:text-emerald-400",
             online === false && "text-destructive",
           )}
-          title={online === null ? "Checking server..." : online ? "Server online" : "Server offline"}
+          title={
+            online === null
+              ? "Checking server..."
+              : online
+                ? "Server online"
+                : "Server offline"
+          }
         >
           {StatusIcon && <StatusIcon size={14} />}
-          <span>{online === null ? "Connecting..." : online ? "Online" : "Offline"}</span>
+          <span>
+            {online === null ? "Connecting..." : online ? "Online" : "Offline"}
+          </span>
         </div>
       </div>
     </header>
