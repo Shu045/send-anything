@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { put } from "@vercel/blob";
+import { get, put } from "@vercel/blob";
 import { Hono } from "hono";
 
 import { prisma } from "../db/prisma.js";
@@ -10,7 +10,7 @@ const roomRouter = new Hono();
 
 const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE ?? 25 * 1024 * 1024);
 
-const FILE_EXPIRY_MS = 10 * 60 * 1000;
+const FILE_EXPIRY_MS = Number(process.env.FILE_EXPIRY_TIME) ?? 10 * 60 * 1000;
 
 const generateCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -112,6 +112,9 @@ roomRouter.get(
     const files = await prisma.file.findMany({
       where: {
         roomId: room.id,
+        expiresAt: {
+          gt: new Date(),
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -181,7 +184,7 @@ roomRouter.post(
 
     try {
       const blob = await put(blobPath, uploadFile, {
-        access: "public",
+        access: "private",
         addRandomSuffix: true,
       });
 
@@ -230,51 +233,56 @@ roomRouter.get("/files/:id/download", async (c) => {
   const id = c.req.param("id");
 
   const file = await prisma.file.findUnique({
-    where: { id },
+    where: {
+      id,
+    },
   });
 
   if (!file) {
     return c.json({ error: "File not found" }, 404);
   }
 
-  let response: Response;
+  if (file.expiresAt <= new Date()) {
+    return c.json({ error: "This file has expired" }, 410);
+  }
 
   try {
-    response = await fetch(file.blobUrl);
+    const result = await get(file.blobUrl, {
+      access: "private",
+    });
+
+    if (!result || result.statusCode !== 200 || !result.stream) {
+      return c.json({ error: "File not found in storage" }, 404);
+    }
+
+    const headers = new Headers();
+
+    // Supports spaces, Unicode, and special characters
+    headers.set(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    );
+
+    headers.set(
+      "Content-Type",
+      result.blob.contentType ?? "application/octet-stream",
+    );
+
+    headers.set("Cache-Control", "private, no-cache");
+
+    if (result.blob.size) {
+      headers.set("Content-Length", result.blob.size.toString());
+    }
+
+    return new Response(result.stream, {
+      status: 200,
+      headers,
+    });
   } catch (error: unknown) {
     console.error("Failed to fetch blob:", error);
 
     return c.json({ error: "Failed to fetch file" }, 500);
   }
-
-  if (!response.ok) {
-    return c.json({ error: "Failed to fetch file" }, 500);
-  }
-
-  const headers = new Headers();
-
-  /*
-   * Use RFC 5987 filename* so filenames containing
-   * spaces/unicode/special characters work correctly.
-   */
-  headers.set(
-    "Content-Disposition",
-    `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-  );
-
-  headers.set(
-    "Content-Type",
-    response.headers.get("content-type") ?? "application/octet-stream",
-  );
-
-  if (response.headers.has("content-length")) {
-    headers.set("Content-Length", response.headers.get("content-length")!);
-  }
-
-  return new Response(response.body, {
-    status: 200,
-    headers,
-  });
 });
 
 export default roomRouter;

@@ -44,6 +44,6 @@ export function startCleanupLoop(intervalMs = 60 * 60 * 1000): void {
   setInterval(() => {
     cleanupExpiredFiles().catch((error) => {
       console.error("Cleanup failed:", error);
-    });
+    }); 
   }, intervalMs);
 }

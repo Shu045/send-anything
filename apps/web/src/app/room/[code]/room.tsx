@@ -2,11 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, CloudDownloadIcon, Copy, FileText, RefreshCw, Trash2, UploadCloud } from "lucide-react";
-import { Dropzone, DropzoneContent, DropzoneEmptyState } from "@/components/File-Drag-Drop";
+import {
+  ArrowLeft,
+  Check,
+  CloudDownloadIcon,
+  Copy,
+  FileText,
+  RefreshCw,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
+import {
+  Dropzone,
+  DropzoneContent,
+  DropzoneEmptyState,
+} from "@/components/File-Drag-Drop";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/header";
-import { API_BASE, fetchFiles, uploadFile, type FileInfo } from "@/lib/api";
+import {
+  API_BASE,
+  fetchFiles,
+  handleDownload,
+  uploadFile,
+  type FileInfo,
+} from "@/lib/api";
 import { formatBytes, formatDateTime, timeUntil } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -121,7 +140,9 @@ export default function Room({ code }: { code: string }) {
       <div className="min-h-screen">
         <Header />
         <main className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-4 py-24 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Room not found</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Room not found
+          </h1>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
             No room exists with code{" "}
             <span className="font-mono font-medium">{code}</span>. Check the
@@ -143,7 +164,11 @@ export default function Room({ code }: { code: string }) {
       <main className="mx-auto w-full max-w-4xl px-4 py-8">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/")}>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => router.push("/")}
+            >
               <ArrowLeft size={16} />
             </Button>
             <div>
@@ -158,8 +183,17 @@ export default function Room({ code }: { code: string }) {
             <span className="border-border bg-muted font-mono rounded-lg border px-4 py-2 text-2xl font-semibold tracking-[0.3em]">
               {code}
             </span>
-            <Button variant="outline" size="icon" onClick={handleCopy} title="Copy link">
-              {copied ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleCopy}
+              title="Copy link"
+            >
+              {copied ? (
+                <Check size={16} className="text-emerald-500" />
+              ) : (
+                <Copy size={16} />
+              )}
             </Button>
           </div>
         </div>
@@ -201,7 +235,9 @@ export default function Room({ code }: { code: string }) {
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{selected.name}</p>
-                <p className="text-muted-foreground text-xs">{formatBytes(selected.size)}</p>
+                <p className="text-muted-foreground text-xs">
+                  {formatBytes(selected.size)}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 {uploading && (
@@ -233,8 +269,15 @@ export default function Room({ code }: { code: string }) {
 
         <section className="mt-10">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">Files in this room</h2>
-            <Button variant="ghost" size="sm" onClick={refreshFiles} disabled={loading}>
+            <h2 className="text-xl font-semibold tracking-tight">
+              Files in this room
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshFiles}
+              disabled={loading}
+            >
               <RefreshCw size={14} className={cn(loading && "animate-spin")} />
               Refresh
             </Button>
@@ -243,7 +286,9 @@ export default function Room({ code }: { code: string }) {
           {loading ? (
             <p className="text-muted-foreground text-sm">Loading files...</p>
           ) : files.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No files in this room yet.</p>
+            <p className="text-muted-foreground text-sm">
+              No files in this room yet.
+            </p>
           ) : (
             <ul className="divide-border divide-y rounded-xl border">
               {files.map((file) => (
@@ -254,22 +299,54 @@ export default function Room({ code }: { code: string }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{file.name}</p>
                     <p className="text-muted-foreground text-xs">
-                      {formatBytes(file.size)} &middot; uploaded {formatDateTime(file.createdAt)}
+                      {formatBytes(file.size)} &middot; uploaded{" "}
+                      {formatDateTime(file.createdAt)}
                     </p>
                   </div>
                   <ExpiryBadge expiresAt={file.expiresAt} now={now} />
-                  <a href={`${API_BASE}/room/files/${file.id}/download`} >
-                  <CloudDownloadIcon size={24}  />
-                </a>
+                  {new Date(file.expiresAt).getTime() > now ? (
+                    <CloudDownloadIcon
+                      size={24}
+                      className="cursor-pointer text-muted-foreground hover:text-foreground"
+                      onClick={async () => {
+                        try {
+                          const blob = await handleDownload(file.id);
 
+                          const url = URL.createObjectURL(blob);
+
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = file.name;
+
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+
+                          URL.revokeObjectURL(url);
+                        } catch (error) {
+                          setError(
+                            error instanceof Error
+                              ? error.message
+                              : "Download failed",
+                          );
+                        }
+                      }}
+                    />
+                  ) : (
+                    <CloudDownloadIcon
+                      size={24}
+                      className="cursor-not-allowed text-muted-foreground/30"
+                    />
+                  )}
                 </li>
-          ))}
-        </ul>
+              ))}
+            </ul>
           )}
-
-      </section>
-      <div className="text-destructive/60 mt-5">*Uploaded files will be automatically deleted after 10 minutes</div>
-    </main>
-    </div >
+        </section>
+        <div className="text-destructive/60 mt-5">
+          *Uploaded files will be automatically deleted after 10 minutes
+        </div>
+      </main>
+    </div>
   );
 }
