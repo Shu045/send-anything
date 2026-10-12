@@ -344,7 +344,7 @@ export default function Room({ code }: { code: string }) {
           )}
         </section>
         <div className="text-destructive/60 mt-5">
-          *Uploaded files will be automatically deleted after 10 minutes
+          *Uploaded files will be automatically deleted after 10
         </div>
       </main>
     </div>
